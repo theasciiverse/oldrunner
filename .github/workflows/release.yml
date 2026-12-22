@@ -1,14 +1,14 @@
 # Asciiverse release workflow (tag v* or run by hand with a tag)
 # Builds Oldrunner for the Asciiverse catalog: one archive per target,
-# named oldrunner-<target>.tar.gz, plus a SHA256SUMS file, attached to a
+# named oldrunner-<target>.tar.gz (.zip on Windows), plus a SHA256SUMS file, attached to a
 # GitHub release (hub/catalog/SCHEMA.md, release.source = "github"), and
 # .deb, .rpm, .apk and Arch packages from the Linux binaries (nfpm,
 # asciiverse/nfpm.yaml). Runs on a v*-av.* tag, or by hand for an
 # existing tag.
 #
 # Linux builds run in Alpine and link ncurses statically (-musl triples).
-# macOS links the system ncurses. No Windows build (POSIX curses,
-# gettimeofday, fgetln).
+# macOS links the system ncurses. Windows x64 and ARM64 (.zip): MSYS2
+# with clang, against PDCurses, linked statically.
 
 name: release
 
@@ -72,7 +72,9 @@ jobs:
         include:
           - { target: x86_64-apple-darwin, arch: x86_64 }
           - { target: aarch64-apple-darwin, arch: arm64 }
-    runs-on: macos-15
+    # Intel runner for both: the arm64 ones were often not available,
+    # and -arch builds either architecture there
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
         with:
@@ -89,8 +91,54 @@ jobs:
           name: ${{ matrix.target }}
           path: dist/*
 
+  windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: x86_64-pc-windows-gnu, runner: windows-2025, sys: UCRT64, pkg: mingw-w64-ucrt-x86_64 }
+          - { target: aarch64-pc-windows-gnu, runner: windows-11-arm, sys: CLANGARM64, pkg: mingw-w64-clang-aarch64 }
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - run: git config --global core.autocrlf false
+        shell: pwsh
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: ${{ matrix.sys }}
+          update: false
+          install: git make zip ${{ matrix.pkg }}-clang
+
+      - name: Build and package
+        env:
+          CC: clang
+        run: |
+          sh asciiverse/build.sh
+          asciiverse/package.sh ${{ matrix.target }}
+
+      - name: Only Windows' own DLLs
+        run: |
+          for f in stage/*/*.exe; do
+            echo "$f:"; objdump -p "$f" | sed -n 's/^[[:space:]]*DLL Name: /  /p'
+            if objdump -p "$f" | sed -n 's/^[[:space:]]*DLL Name: //p' | grep -v -i -E '^(kernel32|user32|advapi32|gdi32|shell32|ws2_32|msvcrt|ucrtbase|api-ms-win-.*|bcrypt|ole32|shlwapi|winmm|imm32|version|ntdll|crypt32|iphlpapi|userenv)\.dll$'; then
+              echo "a DLL from outside Windows" >&2; exit 1
+            fi
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: dist/*
+
   release:
-    needs: [linux, macos]
+    needs: [linux, macos, windows]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v4

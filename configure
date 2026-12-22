@@ -56,6 +56,20 @@ LIBS+= -lcurses
 EOF
 	;;
 # ------------------------------------------------------------------------------
+    MINGW*|MSYS*)
+	# Asciiverse: Windows (MSYS2), against PDCurses in $(PDC), static
+	cat <<EOF >>$CONFIG_H
+#define HAVE_CURSES_H
+EOF
+	cat <<EOF >>$CONFIG_MK
+CFLAGS+= -std=gnu11 -DPDC_WIDE -DPDC_FORCE_UTF8 -I\$(PDC)
+LIBS+= \$(PDC)/pdcurses.a
+LDFLAGS+= -static
+SRCS+= compat/fgetln.c  \
+       compat/strtonum.c
+EOF
+	;;
+# ------------------------------------------------------------------------------
     Linux)
 	cat <<EOF >>$CONFIG_H
 #define HAVE_NCURSES_H

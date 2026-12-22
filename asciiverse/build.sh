@@ -7,6 +7,15 @@
 set -eu
 cd "$(dirname "$0")/.."
 make clean >/dev/null 2>&1 || true
+if [ -n "${MSYSTEM:-}" ]; then
+  # Windows (MSYS2): configure's MINGW case, PDCurses built here, static
+  sh asciiverse/win-pdcurses.sh
+  OLDRUNNER_PLATFORM=MINGW ./configure
+  make CC="${CC:-cc}" PDC="$(cygpath -m "$PWD/build/pdcurses")"
+  strip oldrunner.exe
+  echo "built oldrunner"
+  exit 0
+fi
 ./configure
 if [ -n "${STATIC:-}" ]; then
   make LDFLAGS="-static -s"

@@ -36,17 +36,23 @@ Upstream: Frederic Culot's oldrunner (BSD), with polettix's segfault fix (2019).
   binary carries `levels/oldrunner.lvl` (read with `fmemopen`), so it runs
   from any folder; upstream looked for `./levels/` in the current
   directory. Defining `LEVELS_PATH` still reads them from a file.
+  Windows has no `fmemopen`, so there the levels go through a temporary
+  file in `%TEMP%` that Windows deletes when the game closes it.
 - **Build**: the binary is always called `oldrunner` (the makefile named it
-  after its folder), configure knows macOS, and the format-security
-  warnings in `gfx_update_info` are gone.
+  after its folder), configure knows macOS and Windows (MSYS2: PDCurses'
+  `curses.h`, linked statically), and the format-security warnings in
+  `gfx_update_info` are gone.
 
 ## Packaging
 
 - `asciiverse/build.sh` (`STATIC=1` in Alpine for the static musl binary)
   and `asciiverse/package.sh <target>` make the av archive;
   `.github/workflows/release.yml` builds Linux x86_64 and aarch64 and
-  macOS on a `v*-av.*` tag, with .deb, .rpm, .apk and Arch packages
-  (`asciiverse/nfpm.yaml`). No Windows build.
+  macOS (both on the Intel runner, `-arch`) and Windows x64 and ARM64
+  (from v20120131+20190621-av.2; MSYS2 with clang, against PDCurses 3.9
+  built by `asciiverse/win-pdcurses.sh`, linked statically, the game as
+  `oldrunner.exe` in a .zip) on a `v*-av.*` tag, with .deb, .rpm, .apk
+  and Arch packages (`asciiverse/nfpm.yaml`).
 - `LICENSE` holds the BSD licence from the sources' headers.
 - Preview: `asciiverse/record-preview.py` plays the first levels
   (breadth-first search to the gold, digging when a guard comes along the

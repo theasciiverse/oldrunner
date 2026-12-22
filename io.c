@@ -35,6 +35,9 @@
 #include <stdio.h>
 #include <string.h>
 #include <errno.h>
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 #include "oldrunner.h"
 
@@ -62,7 +65,29 @@ io_fopen_levels (void)
 {
   FILE *f;
 
+#ifdef _WIN32
+  /* Asciiverse: no fmemopen() on Windows; the levels go through a
+     temporary file in %TEMP% that Windows deletes when it is closed */
+  {
+    char dir[MAX_PATH], path[MAX_PATH];
+
+    f = 0;
+    if (GetTempPathA (sizeof dir, dir) && GetTempFileNameA (dir, "olr", 0, path)
+        && (f = fopen (path, "w+bTD")))
+      {
+        if (fwrite (oldrunner_lvl, 1, oldrunner_lvl_len, f) != oldrunner_lvl_len)
+          {
+            fclose (f);
+            f = 0;
+          }
+        else
+          rewind (f);
+      }
+  }
+  if (!f)
+#else
   if (!(f = fmemopen ((void *)oldrunner_lvl, oldrunner_lvl_len, "r")))
+#endif
     {
       ERROR_MSG ("Could not read the built-in levels: %s", strerror (errno));
       return 0;

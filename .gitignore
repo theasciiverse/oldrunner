@@ -6,3 +6,5 @@ levels_data.c
 tools/__pycache__/
 stage/
 dist/
+/build/
+/oldrunner.exe
